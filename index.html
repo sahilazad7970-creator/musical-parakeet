@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Quick Click Duel Pro</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      text-align: center;
+      background-color: #121212;
+      color: #fff;
+      margin: 0;
+      padding: 20px;
+    }
+    #gameBox {
+      width: 80%;
+      max-width: 300px;
+      height: 300px;
+      margin: 20px auto;
+      background-color: red;
+      border-radius: 15px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    input {
+      padding: 10px;
+      margin: 5px;
+      border-radius: 5px;
+      border: none;
+      font-size: 16px;
+    }
+    #result, #playerTurn {
+      font-size: 20px;
+      margin-top: 10px;
+    }
+    #leaderboard {
+      margin-top: 30px;
+    }
+    .scoreItem {
+      font-size: 16px;
+      margin: 3px 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>Quick Click Duel Pro</h1>
+  <p>Click when the box turns green. Fastest wins!</p>
+  <input id="player1" placeholder="Player 1 Name" />
+  <input id="player2" placeholder="Player 2 Name" />
+  <button onclick="startGame()">Start Game</button>
+  <div id="playerTurn"></div>
+  <div id="gameBox"></div>
+  <div id="result"></div>
+
+  <div id="leaderboard">
+    <h2>🏅 Leaderboard</h2>
+    <div id="scores"></div>
+  </div>
+
+  <audio id="clickSound" src="https://www.soundjay.com/button/sounds/button-16.mp3"></audio>
+  <audio id="winSound" src="https://www.soundjay.com/button/sounds/button-10.mp3"></audio>
+
+  <script>
+    const box = document.getElementById("gameBox");
+    const result = document.getElementById("result");
+    const playerTurn = document.getElementById("playerTurn");
+    const scoresDiv = document.getElementById("scores");
+    const clickSound = document.getElementById("clickSound");
+    const winSound = document.getElementById("winSound");
+
+    let players = [];
+    let currentPlayer = 0;
+    let reactionTimes = [];
+    let startTime, timeout;
+
+    function startGame() {
+      const p1 = document.getElementById("player1").value || "Player 1";
+      const p2 = document.getElementById("player2").value || "Player 2";
+      players = [p1, p2];
+      reactionTimes = [null, null];
+      currentPlayer = 0;
+      result.textContent = "";
+      startTurn();
+    }
+
+    function startTurn() {
+      box.style.backgroundColor = "red";
+      result.textContent = "Wait for green...";
+      playerTurn.textContent = `${players[currentPlayer]}'s turn`;
+      timeout = setTimeout(() => {
+        box.style.backgroundColor = "green";
+        startTime = Date.now();
+      }, Math.random() * 3000 + 2000);
+    }
+
+    box.addEventListener("click", () => {
+      clickSound.play();
+      if (box.style.backgroundColor === "green") {
+        const reactionTime = Date.now() - startTime;
+        reactionTimes[currentPlayer] = reactionTime;
+        result.textContent = `${players[currentPlayer]} reacted in ${reactionTime} ms`;
+        box.style.backgroundColor = "red";
+        clearTimeout(timeout);
+
+        if (currentPlayer === 0) {
+          currentPlayer = 1;
+          setTimeout(startTurn, 2000);
+        } else {
+          declareWinner();
+        }
+      } else {
+        result.textContent = `${players[currentPlayer]}, too soon! Try again.`;
+        clearTimeout(timeout);
+        setTimeout(startTurn, 2000);
+      }
+    });
+
+    function declareWinner() {
+      const [p1Time, p2Time] = reactionTimes;
+      let winner = "";
+      if (p1Time < p2Time) {
+        winner = players[0];
+      } else if (p2Time < p1Time) {
+        winner = players[1];
+      } else {
+        winner = "Tie";
+      }
+
+      if (winner !== "Tie") {
+        winSound.play();
+        result.textContent = `🏆 ${winner} wins! (${p1Time} ms vs ${p2Time} ms)`;
+        saveScore(winner, Math.min(p1Time, p2Time));
+      } else {
+        result.textContent = `🤝 It's a tie! (${p1Time} ms each)`;
+      }
+
+      setTimeout(startGame, 4000);
+    }
+
+    function saveScore(name, time) {
+      let scores = JSON.parse(localStorage.getItem("reactionScores")) || [];
+      scores.push({ name, time });
+      scores.sort((a, b) => a.time - b.time);
+      scores = scores.slice(0, 5);
+      localStorage.setItem("reactionScores", JSON.stringify(scores));
+      showScores();
+    }
+
+    function showScores() {
+      const scores = JSON.parse(localStorage.getItem("reactionScores")) || [];
+      scoresDiv.innerHTML = scores.map(s => `<div class="scoreItem">${s.name}: ${s.time} ms</div>`).join("");
+    }
+
+    showScores();
+  </script>
+</body>
+</html>
